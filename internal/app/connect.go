@@ -56,6 +56,12 @@ func (uc *ConnectUseCase) Execute(ctx context.Context, token string) error {
 	}
 
 	uc.logger.Info("Authorization received")
+	uc.logger.Info("==================================================")
+	uc.logger.Info("[CLOUD] Resposta recebida da Cloud API:")
+	uc.logger.Info("  -> Headscale URL (login_server): %s", resp.LoginServer)
+	uc.logger.Info("  -> IP do Destino (tailscale_ip): %s", resp.TailscaleIP)
+	uc.logger.Info("  -> Hostname:                    %s", resp.Hostname)
+	uc.logger.Info("==================================================")
 
 	containerName := resp.ContainerName
 	if containerName == "" {

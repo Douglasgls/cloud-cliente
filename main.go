@@ -4,6 +4,8 @@ import (
 	"context"
 	"embed"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -120,6 +122,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	ctx, stopSignal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignal()
+
+	if err := runtimeMgr.EnsureDaemonRunning(ctx); err != nil {
+		log.Error("Error starting background daemon: %v", err)
+		os.Exit(1)
+	}
+
 	cloudClient := cloud.NewClient(cfg, log)
 	tsService := tailscale.NewService(runtimeMgr)
 
@@ -145,7 +155,7 @@ func main() {
 	switch cmd.Name {
 	case "connect":
 		connectUC := app.NewConnectUseCase(cloudClient, tsService, fwdService, dialer, sessionSvc, log)
-		if err := connectUC.Execute(context.Background(), cmd.Token); err != nil {
+		if err := connectUC.Execute(ctx, cmd.Token); err != nil {
 			log.Error("Error: %v", err)
 			os.Exit(1)
 		}

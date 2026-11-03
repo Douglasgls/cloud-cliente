@@ -278,6 +278,15 @@ func (c *ConnectController) ConnectAsync(
 			return
 		}
 
+		if c.log != nil {
+			c.log.Info("==================================================")
+			c.log.Info("[CLOUD] Resposta recebida da Cloud API:")
+			c.log.Info("  -> Headscale URL (login_server): %s", resp.LoginServer)
+			c.log.Info("  -> IP do Destino (tailscale_ip): %s", resp.TailscaleIP)
+			c.log.Info("  -> Hostname:                    %s", resp.Hostname)
+			c.log.Info("==================================================")
+		}
+
 		containerName := resp.ContainerName
 		if containerName == "" {
 			containerName = resp.Name

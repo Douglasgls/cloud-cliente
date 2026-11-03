@@ -17,7 +17,7 @@ type Config struct {
 }
 
 const (
-	DefaultBaseURL = "https://douglaspaz.site/api"
+	DefaultBaseURL = "https://192.168.0.181/api"
 	DefaultTimeout = 15 * time.Second
 	ClientName     = "cloud-client"
 	Version        = "0.1.0"
@@ -88,5 +88,3 @@ func loadDotEnv(filename string) bool {
 	}
 	return loaded
 }
-
-
