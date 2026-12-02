@@ -18,6 +18,11 @@ func TestLoadWithEnv(t *testing.T) {
 
 func TestLoadDefault(t *testing.T) {
 	os.Unsetenv("CLOUD_API_URL")
+	defer os.Unsetenv("CLOUD_API_URL")
+
+	if DefaultBaseURL != "https://douglaspaz.site/api" {
+		t.Errorf("esperava DefaultBaseURL de produção https://douglaspaz.site/api, obteve %s", DefaultBaseURL)
+	}
 
 	cfg := Load()
 	if cfg.BaseURL == "" {
