@@ -48,8 +48,28 @@ func TestLoadDotEnvFileParsing(t *testing.T) {
 	os.Unsetenv("CLOUD_API_URL")
 }
 
-func TestRealDotEnvFile(t *testing.T) {
+func TestDotEnvExampleFile(t *testing.T) {
 	os.Unsetenv("CLOUD_API_URL")
+	defer os.Unsetenv("CLOUD_API_URL")
+
+	// Testa carregar a partir do .env.example versionado na raiz do projeto
+	loadDotEnv("../../.env.example")
+
+	got := os.Getenv("CLOUD_API_URL")
+	if got == "" {
+		t.Errorf("leitura do .env.example da raiz falhou, variável CLOUD_API_URL não foi definida")
+	}
+
+	t.Logf("URL carregada com sucesso do .env.example: %s", got)
+}
+
+func TestRealDotEnvFile(t *testing.T) {
+	if _, err := os.Stat("../../.env"); os.IsNotExist(err) {
+		t.Skip("arquivo .env local não encontrado (esperado em CI/clone limpo)")
+	}
+
+	os.Unsetenv("CLOUD_API_URL")
+	defer os.Unsetenv("CLOUD_API_URL")
 
 	// Testa carregar a partir da raiz do projeto (../../.env)
 	loadDotEnv("../../.env")
@@ -60,5 +80,4 @@ func TestRealDotEnvFile(t *testing.T) {
 	}
 
 	t.Logf("URL carregada com sucesso do .env: %s", got)
-	os.Unsetenv("CLOUD_API_URL")
 }
