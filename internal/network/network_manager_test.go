@@ -17,7 +17,7 @@ func (m *mockCloudClient) Connect(ctx context.Context, token string) (*cloud.Con
 	return nil, nil
 }
 
-func (m *mockCloudClient) Confirm(ctx context.Context, connectionID string) (*cloud.ConfirmResponse, error) {
+func (m *mockCloudClient) Confirm(ctx context.Context, connectionID, accessToken string) (*cloud.ConfirmResponse, error) {
 	return nil, nil
 }
 

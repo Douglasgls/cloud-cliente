@@ -16,7 +16,7 @@ import (
 
 type mockCloudClient struct {
 	connectFunc             func(ctx context.Context, token string) (*cloud.ConnectResponse, error)
-	confirmFunc             func(ctx context.Context, connectionID string) (*cloud.ConfirmResponse, error)
+	confirmFunc             func(ctx context.Context, connectionID, accessToken string) (*cloud.ConfirmResponse, error)
 	getNetworkEndpointsFunc func(ctx context.Context, token string) (*cloud.EndpointsResponse, error)
 }
 
@@ -27,9 +27,9 @@ func (m *mockCloudClient) Connect(ctx context.Context, token string) (*cloud.Con
 	return nil, nil
 }
 
-func (m *mockCloudClient) Confirm(ctx context.Context, connectionID string) (*cloud.ConfirmResponse, error) {
+func (m *mockCloudClient) Confirm(ctx context.Context, connectionID, accessToken string) (*cloud.ConfirmResponse, error) {
 	if m.confirmFunc != nil {
-		return m.confirmFunc(ctx, connectionID)
+		return m.confirmFunc(ctx, connectionID, accessToken)
 	}
 	return nil, nil
 }
@@ -107,7 +107,10 @@ func TestConnectUseCase_Success(t *testing.T) {
 				ConnectionID: "conn-123",
 			}, nil
 		},
-		confirmFunc: func(ctx context.Context, connectionID string) (*cloud.ConfirmResponse, error) {
+		confirmFunc: func(ctx context.Context, connectionID, accessToken string) (*cloud.ConfirmResponse, error) {
+			if accessToken != "valid-token" {
+				t.Errorf("unexpected confirm accessToken: %q", accessToken)
+			}
 			return &cloud.ConfirmResponse{Success: true}, nil
 		},
 	}

@@ -318,7 +318,7 @@ func (c *ConnectController) ConnectAsync(
 		}
 
 		report("Confirmando conexão...")
-		if _, err := c.cloudClient.Confirm(ctx, resp.ConnectionID.String()); err != nil {
+		if _, err := c.cloudClient.Confirm(ctx, resp.ConnectionID.String(), token); err != nil {
 			if onError != nil {
 				onError(fmt.Errorf("falha ao confirmar a conexão com a Cloud: %w", err))
 			}
