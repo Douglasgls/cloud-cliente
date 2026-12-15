@@ -202,8 +202,10 @@ func (c *Client) GetNetworkEndpoints(ctx context.Context, token string) (*Endpoi
 		return nil, fmt.Errorf("%w: %v", ErrUnableToContactCloud, err)
 	}
 
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	trimmedToken := strings.TrimSpace(token)
+	if trimmedToken != "" {
+		req.Header.Set("X-Access-Token", trimmedToken)
+		req.Header.Set("Authorization", "Bearer "+trimmedToken)
 	}
 	if c.userAgent != "" {
 		req.Header.Set("User-Agent", c.userAgent)
@@ -225,10 +227,6 @@ func (c *Client) GetNetworkEndpoints(ctx context.Context, token string) (*Endpoi
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		if token != "" {
-			// Retry without authorization token to fetch global catalog
-			return c.GetNetworkEndpoints(ctx, "")
-		}
 		return nil, ErrInvalidToken
 	}
 
