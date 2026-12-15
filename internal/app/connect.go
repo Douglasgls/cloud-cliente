@@ -94,7 +94,7 @@ func (uc *ConnectUseCase) Execute(ctx context.Context, token string) error {
 		return err
 	}
 
-	_, err = uc.cloudClient.Confirm(ctx, resp.ConnectionID.String())
+	_, err = uc.cloudClient.Confirm(ctx, resp.ConnectionID.String(), token)
 	if err != nil {
 		return fmt.Errorf("failed to confirm connection: %w", err)
 	}

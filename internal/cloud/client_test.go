@@ -77,6 +77,9 @@ func TestClient_Confirm_Success(t *testing.T) {
 		if req.ConnectionID != "conn-999" {
 			t.Errorf("unexpected connection ID: %s", req.ConnectionID)
 		}
+		if req.AccessToken != "valid-token" {
+			t.Errorf("unexpected access token: %q", req.AccessToken)
+		}
 
 		resp := ConfirmResponse{
 			Success: true,
@@ -88,7 +91,7 @@ func TestClient_Confirm_Success(t *testing.T) {
 	defer server.Close()
 
 	client := NewClientWithHTTP(server.URL, server.Client(), "test-agent", nil)
-	resp, err := client.Confirm(context.Background(), "conn-999")
+	resp, err := client.Confirm(context.Background(), "conn-999", "  valid-token  ")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

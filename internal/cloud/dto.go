@@ -55,6 +55,7 @@ type ConnectApiResponse struct {
 
 type ConfirmRequest struct {
 	ConnectionID interface{} `json:"connection_id"`
+	AccessToken  string      `json:"access_token"`
 }
 
 type ConfirmResponse struct {

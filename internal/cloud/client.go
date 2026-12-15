@@ -23,7 +23,7 @@ var (
 
 type CloudClient interface {
 	Connect(ctx context.Context, token string) (*ConnectResponse, error)
-	Confirm(ctx context.Context, connectionID string) (*ConfirmResponse, error)
+	Confirm(ctx context.Context, connectionID, accessToken string) (*ConfirmResponse, error)
 	GetNetworkEndpoints(ctx context.Context, token string) (*EndpointsResponse, error)
 }
 
@@ -136,8 +136,11 @@ func (c *Client) Connect(ctx context.Context, token string) (*ConnectResponse, e
 	return &connectResp, nil
 }
 
-func (c *Client) Confirm(ctx context.Context, connectionID string) (*ConfirmResponse, error) {
-	reqBody := ConfirmRequest{ConnectionID: connectionID}
+func (c *Client) Confirm(ctx context.Context, connectionID, accessToken string) (*ConfirmResponse, error) {
+	reqBody := ConfirmRequest{
+		ConnectionID: connectionID,
+		AccessToken:  strings.TrimSpace(accessToken),
+	}
 	bodyBytes, err := json.Marshal(reqBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal confirm request: %w", err)
@@ -172,6 +175,10 @@ func (c *Client) Confirm(ctx context.Context, connectionID string) (*ConfirmResp
 	if c.logger != nil {
 		c.logger.Debug("HTTP Status: %d", resp.StatusCode)
 		c.logger.Debug("Response Body: %s", string(respBody))
+	}
+
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return nil, ErrInvalidToken
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
