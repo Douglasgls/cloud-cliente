@@ -115,3 +115,39 @@ func TestRuntimeManager_Directories(t *testing.T) {
 		}
 	}
 }
+
+func TestNeedsBinaryUpdate(t *testing.T) {
+	tmpDir := t.TempDir()
+	src := filepath.Join(tmpDir, "src-bin")
+	dst := filepath.Join(tmpDir, "dst-bin")
+
+	// Missing source should never request an update
+	if needsBinaryUpdate(src, dst) {
+		t.Error("expected false when source binary does not exist")
+	}
+
+	if err := os.WriteFile(src, []byte("new-binary-content"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing destination should request an update
+	if !needsBinaryUpdate(src, dst) {
+		t.Error("expected true when destination binary does not exist")
+	}
+
+	// Same size should not request an update
+	if err := os.WriteFile(dst, []byte("new-binary-content"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if needsBinaryUpdate(src, dst) {
+		t.Error("expected false when source and destination have identical size")
+	}
+
+	// Different size (e.g. Tailscale 1.98.9 vs 1.106.4) should request an update
+	if err := os.WriteFile(dst, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !needsBinaryUpdate(src, dst) {
+		t.Error("expected true when source and destination sizes differ")
+	}
+}

@@ -32,7 +32,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version: '1.25'
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -64,6 +64,27 @@ jobs:
           cp -r assets release-dist/
           cd release-dist
           zip -r ../${{ matrix.asset_name }} *
+
+      - name: Download Windows Tailscale Runtime (v1.106.4)
+        if: matrix.platform == 'windows'
+        shell: powershell
+        run: |
+          $version = "1.106.4"
+          $msiPath = Join-Path $env:TEMP "tailscale-setup-$version-amd64.msi"
+          $extractDir = Join-Path $env:TEMP "tailscale-extract-$version"
+          Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-$version-amd64.msi" -OutFile $msiPath
+          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
+          $proc = Start-Process msiexec.exe -ArgumentList "/a `"$msiPath`" /qn TARGETDIR=`"$extractDir`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "msiexec failed with exit code $($proc.ExitCode)" }
+          $ts = Get-ChildItem -Path $extractDir -Recurse -Filter "tailscale.exe" | Select-Object -First 1
+          $tsd = Get-ChildItem -Path $extractDir -Recurse -Filter "tailscaled.exe" | Select-Object -First 1
+          if (-not $ts -or -not $tsd) { throw "Could not locate tailscale.exe / tailscaled.exe in extracted MSI" }
+          New-Item -ItemType Directory -Path "assets\runtime\windows" -Force | Out-Null
+          Copy-Item -Path $ts.FullName -Destination "assets\runtime\windows\tailscale.exe" -Force
+          Copy-Item -Path $tsd.FullName -Destination "assets\runtime\windows\tailscaled.exe" -Force
+          $verOut = & "assets\runtime\windows\tailscale.exe" version
+          Write-Host "Bundled Windows Tailscale version:`n$verOut"
+          if (-not ($verOut -match $version)) { throw "Expected Tailscale $version, got: $verOut" }
 
       - name: Package Release Assets (Windows)
         if: matrix.platform == 'windows'

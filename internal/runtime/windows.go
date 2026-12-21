@@ -19,6 +19,10 @@ func (m *Manager) prepareWindows() error {
 	tsPath := filepath.Join(targetDir, "tailscale.exe")
 	tsdPath := filepath.Join(targetDir, "tailscaled.exe")
 
+	sourceDir := findSourceDir("windows")
+	srcTS := filepath.Join(sourceDir, "tailscale.exe")
+	srcTSD := filepath.Join(sourceDir, "tailscaled.exe")
+
 	tsExist := fileExists(tsPath)
 	tsdExist := fileExists(tsdPath)
 
@@ -36,9 +40,14 @@ func (m *Manager) prepareWindows() error {
 		m.logger.Info("tailscaled.exe: %s", tsdFoundStr)
 	}
 
-	if !tsExist || !tsdExist {
+	if !tsExist || !tsdExist || needsBinaryUpdate(srcTS, tsPath) || needsBinaryUpdate(srcTSD, tsdPath) {
 		if err := m.copyWindowsRuntime(targetDir); err != nil {
-			return err
+			if !tsExist || !tsdExist {
+				return err
+			}
+			if m.logger != nil {
+				m.logger.Warn("Could not update cached Windows runtime binaries (file may be in use; using existing): %v", err)
+			}
 		}
 	}
 
@@ -82,7 +91,7 @@ func (m *Manager) copyWindowsRuntime(targetDir string) error {
 			return fmt.Errorf("runtime source binary missing: %s", src)
 		}
 
-		if err := copyFile(src, dst); err != nil {
+		if err := copyFileAtomic(src, dst, 0); err != nil {
 			return fmt.Errorf("failed to copy %s to %s: %w", src, dst, err)
 		}
 	}

@@ -20,12 +20,21 @@ func (m *Manager) prepareLinux() error {
 	tsPath := filepath.Join(targetDir, "tailscale")
 	tsdPath := filepath.Join(targetDir, "tailscaled")
 
+	sourceDir := findSourceDir("linux")
+	srcTS := filepath.Join(sourceDir, "tailscale")
+	srcTSD := filepath.Join(sourceDir, "tailscaled")
+
 	tsExist := isExecutable(tsPath)
 	tsdExist := isExecutable(tsdPath)
 
-	if !tsExist || !tsdExist {
+	if !tsExist || !tsdExist || needsBinaryUpdate(srcTS, tsPath) || needsBinaryUpdate(srcTSD, tsdPath) {
 		if err := m.copyLinuxRuntime(targetDir); err != nil {
-			return err
+			if !tsExist || !tsdExist {
+				return err
+			}
+			if m.logger != nil {
+				m.logger.Warn("Could not update cached Linux runtime binaries (using existing): %v", err)
+			}
 		}
 	}
 
@@ -64,12 +73,8 @@ func (m *Manager) copyLinuxRuntime(targetDir string) error {
 		src := filepath.Join(sourceDir, bin)
 		dst := filepath.Join(targetDir, bin)
 
-		if err := copyFile(src, dst); err != nil {
+		if err := copyFileAtomic(src, dst, 0755); err != nil {
 			return fmt.Errorf("failed to copy %s to %s: %w", src, dst, err)
-		}
-
-		if err := os.Chmod(dst, 0755); err != nil {
-			return fmt.Errorf("failed to set executable permissions on %s: %w", dst, err)
 		}
 	}
 
@@ -109,28 +114,74 @@ func isExecutable(path string) bool {
 }
 
 func findSourceDir(osSubdir string) string {
-	cwd, err := os.Getwd()
-	if err != nil {
-		cwd = "."
+	var searchRoots []string
+	if execPath, err := os.Executable(); err == nil && execPath != "" {
+		searchRoots = append(searchRoots, filepath.Dir(execPath))
+	}
+	if cwd, err := os.Getwd(); err == nil && cwd != "" {
+		searchRoots = append(searchRoots, cwd)
+	} else {
+		searchRoots = append(searchRoots, ".")
 	}
 
-	dir := cwd
-	for i := 0; i < 5; i++ {
-		candidate1 := filepath.Join(dir, "runtime", osSubdir)
-		if info, err := os.Stat(candidate1); err == nil && info.IsDir() {
-			return candidate1
+	for _, root := range searchRoots {
+		dir := root
+		for i := 0; i < 5; i++ {
+			candidate1 := filepath.Join(dir, "runtime", osSubdir)
+			if info, err := os.Stat(candidate1); err == nil && info.IsDir() {
+				return candidate1
+			}
+			candidate2 := filepath.Join(dir, "assets", "runtime", osSubdir)
+			if info, err := os.Stat(candidate2); err == nil && info.IsDir() {
+				return candidate2
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
 		}
-		candidate2 := filepath.Join(dir, "assets", "runtime", osSubdir)
-		if info, err := os.Stat(candidate2); err == nil && info.IsDir() {
-			return candidate2
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
 	}
 	return filepath.Join("runtime", osSubdir)
+}
+
+// needsBinaryUpdate returns true when the bundled source binary exists and
+// either the destination does not exist or its size differs from the source.
+func needsBinaryUpdate(src, dst string) bool {
+	srcInfo, err := os.Stat(src)
+	if err != nil || srcInfo.IsDir() {
+		return false
+	}
+	dstInfo, err := os.Stat(dst)
+	if err != nil || dstInfo.IsDir() {
+		return true
+	}
+	return srcInfo.Size() != dstInfo.Size()
+}
+
+func copyFileAtomic(src, dst string, mode os.FileMode) error {
+	tmp := dst + ".tmp"
+	if err := copyFile(src, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if mode != 0 {
+		if err := os.Chmod(tmp, mode); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		// Fallback to direct copy if rename fails (e.g., cross-device)
+		if err2 := copyFile(src, dst); err2 != nil {
+			return err
+		}
+		if mode != 0 {
+			_ = os.Chmod(dst, mode)
+		}
+	}
+	return nil
 }
 
 func copyFile(src, dst string) error {

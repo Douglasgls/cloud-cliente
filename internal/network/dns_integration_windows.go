@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"strings"
 	"syscall"
 
 	"cloud-client/pkg/logger"
@@ -31,17 +32,54 @@ func NewOSDNSIntegration(log *logger.Logger) DnsSystemIntegration {
 	}
 }
 
+// hasMatchingNRPTRule checks (without requiring admin privileges) whether an NRPT rule
+// for .interno pointing to listenIP with our comment identifier already exists.
+func (w *WindowsDNSIntegration) hasMatchingNRPTRule(listenIP string) bool {
+	checkCmd := fmt.Sprintf(
+		"Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -eq '%s' -and $_.Namespace -contains '.interno' -and $_.NameServers -contains '%s' } | Select-Object -First 1 -ExpandProperty Name",
+		NRPTCommentIdentifier,
+		listenIP,
+	)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", checkCmd)
+	hideCmdWindow(cmd)
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
+}
+
+// hasAnyNRPTRule checks (without requiring admin privileges) whether any NRPT rule
+// managed by CloudClient exists.
+func (w *WindowsDNSIntegration) hasAnyNRPTRule() bool {
+	checkCmd := fmt.Sprintf(
+		"Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -eq '%s' } | Select-Object -First 1 -ExpandProperty Name",
+		NRPTCommentIdentifier,
+	)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", checkCmd)
+	hideCmdWindow(cmd)
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
+}
+
 func (w *WindowsDNSIntegration) Enable(listenAddr string) error {
 	listenIP, _, err := net.SplitHostPort(listenAddr)
 	if err != nil {
 		listenIP = "127.0.0.1"
 	}
 
-	// Clean up any existing rule from previous runs first
-	_ = w.Disable()
+	// Skip NRPT write entirely if the exact rule is already configured
+	if w.hasMatchingNRPTRule(listenIP) {
+		if w.logger != nil {
+			w.logger.Info("[WindowsDNS] NRPT rule for .interno -> %s already active.", listenIP)
+		}
+		flushCmd := exec.Command("ipconfig", "/flushdns")
+		hideCmdWindow(flushCmd)
+		_ = flushCmd.Run()
+		return nil
+	}
 
+	// Clean up stale rules and create the new one in a single command to avoid multiple UAC prompts
 	psCmd := fmt.Sprintf(
-		"Add-DnsClientNrptRule -Namespace '.interno' -NameServers '%s' -Comment '%s'",
+		"Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -eq '%s' } | Remove-DnsClientNrptRule -Force -ErrorAction SilentlyContinue; Add-DnsClientNrptRule -Namespace '.interno' -NameServers '%s' -Comment '%s'",
+		NRPTCommentIdentifier,
 		listenIP,
 		NRPTCommentIdentifier,
 	)
@@ -51,7 +89,7 @@ func (w *WindowsDNSIntegration) Enable(listenAddr string) error {
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		// Attempt elevated execution via Start-Process -Verb RunAs (triggers Windows UAC prompt if un-elevated)
+		// Fallback for un-elevated dev runs: single UAC prompt instead of two
 		elevatedCmd := fmt.Sprintf(
 			`Start-Process powershell -ArgumentList "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", "%s" -Verb RunAs -WindowStyle Hidden -Wait`,
 			psCmd,
@@ -77,8 +115,13 @@ func (w *WindowsDNSIntegration) Enable(listenAddr string) error {
 }
 
 func (w *WindowsDNSIntegration) Disable() error {
+	// Nothing to remove — avoid unnecessary PowerShell/UAC calls
+	if !w.hasAnyNRPTRule() {
+		return nil
+	}
+
 	psCmd := fmt.Sprintf(
-		"Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '%s' } | Remove-DnsClientNrptRule -Force",
+		"Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -eq '%s' } | Remove-DnsClientNrptRule -Force",
 		NRPTCommentIdentifier,
 	)
 
