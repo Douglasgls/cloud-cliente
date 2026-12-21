@@ -37,7 +37,9 @@ __pycache__/
 
 # Arquivos de Build / Compilação
 dist/
-build/
+build/*
+!build/windows/
+!build/windows/wails.exe.manifest
 *.out
 *.pid
 *.seed
