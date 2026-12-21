@@ -38,6 +38,11 @@ describe('formatConnectionError', () => {
     expect(res.hint).toContain('já está em uso')
   })
 
+  it('formats local daemon timeout error properly instead of cloud error', () => {
+    const res = formatConnectionError('falha ao iniciar o serviço de rede local: timeout waiting for tailscaled daemon to respond')
+    expect(res.title).toBe('Falha no serviço de rede local')
+  })
+
   it('handles null/undefined gracefully', () => {
     const res = formatConnectionError(undefined)
     expect(res.title).toBe('Erro inesperado na conexão')

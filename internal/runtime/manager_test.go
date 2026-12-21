@@ -151,3 +151,24 @@ func TestNeedsBinaryUpdate(t *testing.T) {
 		t.Error("expected true when source and destination sizes differ")
 	}
 }
+
+func TestBuildDaemonArgs(t *testing.T) {
+	winArgs := buildDaemonArgs("windows", `C:\state`, `\\.\pipe\cloud-client-tailscaled`, "127.0.0.1:1055")
+	hasWinMode := false
+	for _, a := range winArgs {
+		if a == "--windows-mode=dev" {
+			hasWinMode = true
+			break
+		}
+	}
+	if !hasWinMode {
+		t.Errorf("expected --windows-mode=dev in Windows daemon args, got: %v", winArgs)
+	}
+
+	linuxArgs := buildDaemonArgs("linux", "/tmp/state", "/tmp/state/tailscaled.sock", "127.0.0.1:1055")
+	for _, a := range linuxArgs {
+		if a == "--windows-mode=dev" {
+			t.Errorf("did not expect --windows-mode=dev in Linux daemon args, got: %v", linuxArgs)
+		}
+	}
+}

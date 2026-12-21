@@ -57,7 +57,21 @@ export function formatConnectionError(rawError: unknown): FormattedError {
     }
   }
 
-  // 4. Sem conexão / falha ao contatar cloud / timeout / DNS
+  // 4. Daemon / serviço local / permissões (antes de timeout genérico para não mascarar falha do tailscaled)
+  if (
+    lower.includes('daemon') ||
+    lower.includes('permissão') ||
+    lower.includes('permission') ||
+    lower.includes('serviço de rede local') ||
+    lower.includes('componentes do sistema')
+  ) {
+    return {
+      title: 'Falha no serviço de rede local',
+      hint: 'Certifique-se de que o aplicativo foi iniciado com as permissões necessárias para gerenciar conexões.'
+    }
+  }
+
+  // 5. Sem conexão / falha ao contatar cloud / timeout / DNS
   if (
     lower.includes('unable to contact cloud') ||
     lower.includes('não foi possível conectar aos servidores') ||
@@ -73,7 +87,7 @@ export function formatConnectionError(rawError: unknown): FormattedError {
     }
   }
 
-  // 5. Tailscale / túnel VPN
+  // 6. Tailscale / túnel VPN
   if (
     lower.includes('tailscale') ||
     lower.includes('túnel') ||
@@ -85,7 +99,7 @@ export function formatConnectionError(rawError: unknown): FormattedError {
     }
   }
 
-  // 6. Conflito de portas locais (bind address already in use)
+  // 7. Conflito de portas locais (bind address already in use)
   if (
     lower.includes('already in use') ||
     lower.includes('endereço já em uso') ||
@@ -95,20 +109,6 @@ export function formatConnectionError(rawError: unknown): FormattedError {
     return {
       title: 'Conflito de portas locais',
       hint: 'Uma das portas necessárias para os serviços locais já está em uso por outro aplicativo no seu computador.'
-    }
-  }
-
-  // 7. Daemon / serviço local / permissões
-  if (
-    lower.includes('daemon') ||
-    lower.includes('permissão') ||
-    lower.includes('permission') ||
-    lower.includes('serviço de rede local') ||
-    lower.includes('componentes do sistema')
-  ) {
-    return {
-      title: 'Falha no serviço de rede local',
-      hint: 'Certifique-se de que o aplicativo foi iniciado com as permissões necessárias para gerenciar conexões.'
     }
   }
 
