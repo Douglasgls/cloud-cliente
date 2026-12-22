@@ -70,14 +70,7 @@ func (m *Manager) EnsureDaemonRunning(ctx context.Context) error {
 		m.socks5Addr = "127.0.0.1:1055"
 	}
 
-	args := []string{
-		"--statedir=" + m.stateDir,
-		"--socket=" + m.socketPath,
-		"--socks5-server=" + m.socks5Addr,
-	}
-
-	// Always use userspace networking on both Windows and Linux
-	args = append(args, "--tun=userspace-networking")
+	args := buildDaemonArgs(runtime.GOOS, m.stateDir, m.socketPath, m.socks5Addr)
 
 	cmdStr := fmt.Sprintf("%s \\\n    %s", m.tailscaledPath, strings.Join(args, " \\\n    "))
 
@@ -228,4 +221,19 @@ func isSocketAlive(ctx context.Context, socketPath string) bool {
 	}
 	conn.Close()
 	return true
+}
+
+func buildDaemonArgs(goos, stateDir, socketPath, socks5Addr string) []string {
+	args := []string{
+		"--statedir=" + stateDir,
+		"--socket=" + socketPath,
+		"--socks5-server=" + socks5Addr,
+		"--tun=userspace-networking",
+	}
+	if goos == "windows" {
+		// Tailscale 1.106+ on Windows rejects custom --socket paths outside
+		// \\.\pipe\ProtectedPrefix\Administrators\ unless --windows-mode=dev is passed.
+		args = append(args, "--windows-mode=dev")
+	}
+	return args
 }
