@@ -52,6 +52,7 @@ type ConnectController struct {
 	cancelConnect   context.CancelFunc
 	cancelMonitor   context.CancelFunc
 	netMgr          *network.NetworkManager
+	newNetworkMgr   func() *network.NetworkManager
 }
 
 func NewConnectController(
@@ -340,8 +341,21 @@ func (c *ConnectController) ConnectAsync(
 		}
 
 		report("Iniciando DNS local...")
-		netMgr := network.NewNetworkManager(c.cloudClient, "127.0.0.1:53", 30*time.Second, c.log)
-		if err := netMgr.Start(ctx, token); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+
+		// Use a long-lived session context (canceled only in Disconnect) so that
+		// the background DNS endpoint sync loop survives after ConnectAsync finishes.
+		sessionCtx, cancelSession := context.WithCancel(context.Background())
+
+		var netMgr *network.NetworkManager
+		if c.newNetworkMgr != nil {
+			netMgr = c.newNetworkMgr()
+		} else {
+			netMgr = network.NewNetworkManager(c.cloudClient, "127.0.0.1:53", 30*time.Second, c.log)
+		}
+		if err := netMgr.Start(sessionCtx, token); err != nil {
 			if c.log != nil {
 				c.log.Warn("Falha ao iniciar gerenciador de DNS local: %v", err)
 			}
@@ -363,6 +377,12 @@ func (c *ConnectController) ConnectAsync(
 		}
 
 		c.mu.Lock()
+		if c.cancelMonitor != nil {
+			c.cancelMonitor()
+		}
+		if c.netMgr != nil {
+			_ = c.netMgr.Stop()
+		}
 		c.netMgr = netMgr
 		c.isConnected = true
 		c.isReconnecting = false
@@ -372,15 +392,10 @@ func (c *ConnectController) ConnectAsync(
 		c.lastLoginServer = resp.LoginServer
 		c.lastAuthKey = resp.PreauthKey
 		c.lastHostname = resp.Hostname
-
-		if c.cancelMonitor != nil {
-			c.cancelMonitor()
-		}
-		monCtx, cancelMon := context.WithCancel(context.Background())
-		c.cancelMonitor = cancelMon
+		c.cancelMonitor = cancelSession
 		c.mu.Unlock()
 
-		go c.startHealthMonitor(monCtx, report, onError)
+		go c.startHealthMonitor(sessionCtx, report, onError)
 
 		if onSuccess != nil {
 			onSuccess(info)
