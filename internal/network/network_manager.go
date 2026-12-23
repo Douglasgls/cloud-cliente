@@ -113,8 +113,8 @@ func (m *NetworkManager) Start(ctx context.Context, token string) error {
 	}
 
 
-	// 4. Start background periodic polling
-	if err := m.cloudSync.Start(ctx); err != nil {
+	// 4. Start background periodic polling (initial sync already performed in step 2)
+	if err := m.cloudSync.StartLoop(ctx); err != nil {
 		if m.logger != nil {
 			m.logger.Warn("[NetworkManager] Failed to start background sync loop: %v", err)
 		}

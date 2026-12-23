@@ -63,6 +63,18 @@ func (cs *CloudSync) SyncOnce(ctx context.Context) error {
 
 // Start launches initial sync and starts periodic background polling until context is canceled.
 func (cs *CloudSync) Start(parentCtx context.Context) error {
+	// Initial sync on startup
+	if err := cs.SyncOnce(parentCtx); err != nil {
+		if cs.logger != nil {
+			cs.logger.Warn("[CloudSync] Initial sync warning: %v", err)
+		}
+	}
+
+	return cs.StartLoop(parentCtx)
+}
+
+// StartLoop starts only the periodic background polling loop until parentCtx is canceled or Stop is called.
+func (cs *CloudSync) StartLoop(parentCtx context.Context) error {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 
@@ -72,13 +84,6 @@ func (cs *CloudSync) Start(parentCtx context.Context) error {
 
 	ctx, cancel := context.WithCancel(parentCtx)
 	cs.cancel = cancel
-
-	// Initial sync on startup
-	if err := cs.SyncOnce(ctx); err != nil {
-		if cs.logger != nil {
-			cs.logger.Warn("[CloudSync] Initial sync warning: %v", err)
-		}
-	}
 
 	go func() {
 		ticker := time.NewTicker(cs.interval)

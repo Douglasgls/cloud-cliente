@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
 	"cloud-client/internal/app"
 	"cloud-client/internal/bridge"
@@ -27,6 +28,9 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/appicon.png
+var appIcon []byte
 
 func main() {
 	cfg := config.Load()
@@ -94,6 +98,9 @@ func main() {
 			BackgroundColour: &options.RGBA{R: 9, G: 9, B: 11, A: 255},
 			OnStartup:        bridgeApp.Startup,
 			OnShutdown:       bridgeApp.Shutdown,
+			Linux: &linux.Options{
+				Icon: appIcon,
+			},
 			Bind: []interface{}{
 				bridgeApp,
 			},

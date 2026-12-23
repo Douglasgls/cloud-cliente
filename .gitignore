@@ -38,6 +38,7 @@ __pycache__/
 # Arquivos de Build / Compilação
 dist/
 build/*
+!build/appicon.png
 !build/windows/
 !build/windows/wails.exe.manifest
 *.out
